@@ -11,6 +11,7 @@ Contas de teste: professor `prof.ana` / `prof123` · aluno `maria.silva` / `alun
 | **Lab03S03** | CRUDs na versão final (Spring Security + JWT, cada usuário só acessa os próprios dados), slides da arquitetura, da camada de persistência e tutorial das tecnologias | 12–13 |
 | **Lab04S01** | Diagramas de sequência (um por caso de uso + autorização e crédito semestral), Diagrama de Visão Geral da Interação e caso de uso UC11 (Conferir Resgate) incorporado ao modelo | 14 |
 | **Lab04S02** | Diagrama de Implantação e aplicação implantada na nuvem (Vercel + Render), com as adaptações que o plano gratuito exigiu | 15 |
+| **Lab04S03** | Análise crítica do projeto de outro grupo (Lucas Lafetá Chaves): relatório e três refatorações GRASP enviadas como pull requests | 16 |
 
 ## 1. Contexto
 
@@ -470,7 +471,21 @@ O plano gratuito do Render tem restrições que quebrariam o sistema da Release 
 2. **Vercel:** ajustar o destino de `/api/*` em `frontend/vercel.json` para o endereço do serviço no Render, rodar `npm run build` em `frontend/` e publicar a pasta gerada junto com o `vercel.json`. Também funciona importando o repositório com *Root Directory* `frontend`.
 3. **Dados de demonstração:** `API_URL=https://<servico>.onrender.com/api node scripts/popular-demo.mjs`.
 
-## 16. Como executar
+## 16. Análise crítica de outro projeto (Lab04S03)
+
+Projeto analisado: [lucaslmchaves/sistema-moeda-estudantil](https://github.com/lucaslmchaves/sistema-moeda-estudantil) (commit `6bc8aac`), com aplicação em https://sistema-moeda-estudantil-gold.vercel.app.
+
+**Relatório:** [`docs/entregas/Lab04S03-analise-critica.pdf`](docs/entregas/Lab04S03-analise-critica.pdf). Cobre arquitetura e tecnologias, organização do GitHub, configuração do ambiente seguindo o README (executada no Windows, com tempos e erros), erros nos diagramas e desalinhamentos entre o projeto e a implementação.
+
+**Refatorações GRASP**, uma por pull request, sem mudar o comportamento da API. Os 231 testes do projeto continuam passando em cada uma, e cada PR traz testes novos:
+
+| PR | Padrão | Mudança |
+|---|---|---|
+| [#22](https://github.com/lucaslmchaves/sistema-moeda-estudantil/pull/22) | Criador + Especialista na Informação | `Professor.enviar_moedas` cria o `EnvioMoedas` e movimenta as contas, no lugar do serviço |
+| [#23](https://github.com/lucaslmchaves/sistema-moeda-estudantil/pull/23) | Especialista na Informação | `Vantagem.pertence_a` e `Vantagem.excluir`; a exclusão lógica sai do repositório |
+| [#24](https://github.com/lucaslmchaves/sistema-moeda-estudantil/pull/24) | Polimorfismo | Cada `Transacao` responde `valor_para`/`descricao_para`; sai a cadeia de `isinstance` do controller |
+
+## 17. Como executar
 
 Pré-requisitos: Java 21, Maven, Node 20+ e Docker.
 
