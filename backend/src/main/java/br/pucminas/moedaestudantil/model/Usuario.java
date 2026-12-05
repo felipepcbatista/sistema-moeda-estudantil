@@ -2,6 +2,7 @@ package br.pucminas.moedaestudantil.model;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import br.pucminas.moedaestudantil.exception.RegraNegocioException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -28,7 +29,7 @@ public abstract class Usuario {
     protected String login;
 
     @Column(name = "senha_hash", nullable = false, length = 100)
-    protected String senhaHash;
+    private String senhaHash;
 
     /** Confere a senha informada com o hash gravado; o algoritmo (BCrypt) vem de fora da entidade. */
     public boolean autenticar(String senha, PasswordEncoder encoder) {
@@ -41,5 +42,17 @@ public abstract class Usuario {
     public void setLogin(String login) { this.login = login; }
 
     public String getSenhaHash() { return senhaHash; }
-    public void setSenhaHash(String senhaHash) { this.senhaHash = senhaHash; }
+    public void definirSenha(String senha, PasswordEncoder encoder) {
+        senhaHash = encoder.encode(senha);
+    }
+
+    public void alterarSenha(String atual, String nova, PasswordEncoder encoder) {
+        if (nova == null || nova.isBlank()) {
+            return;
+        }
+        if (!autenticar(atual, encoder)) {
+            throw new RegraNegocioException("Senha atual incorreta");
+        }
+        definirSenha(nova, encoder);
+    }
 }

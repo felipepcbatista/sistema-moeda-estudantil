@@ -1,5 +1,7 @@
 package br.pucminas.moedaestudantil.model;
 
+import br.pucminas.moedaestudantil.exception.RegraNegocioException;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -46,4 +48,21 @@ public class Professor extends Usuario {
     public void setInstituicao(InstituicaoEnsino instituicao) { this.instituicao = instituicao; }
 
     public Conta getConta() { return conta; }
+
+    public void validarInstituicaoDoAluno(Aluno aluno) {
+        if (!getInstituicao().getId().equals(aluno.getInstituicao().getId())) {
+            throw new RegraNegocioException("O aluno não pertence à instituição do professor");
+        }
+    }
+
+    public EnvioMoedas reconhecer(Aluno aluno, int valor, String motivo) {
+        validarInstituicaoDoAluno(aluno);
+        EnvioMoedas envio = new EnvioMoedas(getConta(), aluno.getConta(), valor, motivo);
+        if (!getConta().possuiSaldo(valor)) {
+            throw new RegraNegocioException("Saldo insuficiente: você tem " + getConta().getSaldo() + " moedas");
+        }
+        getConta().debitar(valor);
+        aluno.getConta().creditar(valor);
+        return envio;
+    }
 }

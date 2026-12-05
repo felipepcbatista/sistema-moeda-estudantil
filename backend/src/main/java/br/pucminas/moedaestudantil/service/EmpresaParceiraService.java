@@ -38,7 +38,7 @@ public class EmpresaParceiraService {
         validarUnicidade(dados, null);
         EmpresaParceira empresa = new EmpresaParceira();
         aplicar(empresa, dados);
-        empresa.setSenhaHash(passwordEncoder.encode(dados.senha()));
+        empresa.definirSenha(dados.senha(), passwordEncoder);
         return empresaRepository.save(empresa);
     }
 
@@ -54,12 +54,7 @@ public class EmpresaParceiraService {
         EmpresaParceira empresa = buscarPorId(id);
         validarUnicidade(dados, id);
         aplicar(empresa, dados);
-        if (dados.senha() != null && !dados.senha().isBlank()) {
-            if (!empresa.autenticar(dados.senhaAtual(), passwordEncoder)) {
-                throw new RegraNegocioException("Senha atual incorreta");
-            }
-            empresa.setSenhaHash(passwordEncoder.encode(dados.senha()));
-        }
+        empresa.alterarSenha(dados.senhaAtual(), dados.senha(), passwordEncoder);
         return empresa;
     }
 

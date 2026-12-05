@@ -1,5 +1,7 @@
 package br.pucminas.moedaestudantil.model;
 
+import java.util.function.Function;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
@@ -14,4 +16,14 @@ public class CreditoSemestral extends Transacao {
 
     public String getSemestre() { return semestre; }
     public void setSemestre(String semestre) { this.semestre = semestre; }
+
+    @Override
+    public String getTipo() {
+        return "CREDITO";
+    }
+
+    @Override
+    public String descreverNoExtrato(boolean saida, Function<Conta, String> titular) {
+        return "Crédito semestral " + getSemestre();
+    }
 }
