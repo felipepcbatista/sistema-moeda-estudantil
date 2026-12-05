@@ -43,7 +43,7 @@ public class AlunoService {
         validarUnicidade(dados, null);
         Aluno aluno = new Aluno();
         aplicar(aluno, dados);
-        aluno.setSenhaHash(passwordEncoder.encode(dados.senha()));
+        aluno.definirSenha(dados.senha(), passwordEncoder);
         return alunoRepository.save(aluno);
     }
 
@@ -59,12 +59,7 @@ public class AlunoService {
         Aluno aluno = buscarPorId(id);
         validarUnicidade(dados, id);
         aplicar(aluno, dados);
-        if (dados.senha() != null && !dados.senha().isBlank()) {
-            if (!aluno.autenticar(dados.senhaAtual(), passwordEncoder)) {
-                throw new RegraNegocioException("Senha atual incorreta");
-            }
-            aluno.setSenhaHash(passwordEncoder.encode(dados.senha()));
-        }
+        aluno.alterarSenha(dados.senhaAtual(), dados.senha(), passwordEncoder);
         return aluno;
     }
 

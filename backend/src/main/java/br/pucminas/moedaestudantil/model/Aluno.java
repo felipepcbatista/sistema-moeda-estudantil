@@ -1,5 +1,7 @@
 package br.pucminas.moedaestudantil.model;
 
+import br.pucminas.moedaestudantil.exception.RegraNegocioException;
+
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -65,4 +67,21 @@ public class Aluno extends Usuario {
     public void setInstituicao(InstituicaoEnsino instituicao) { this.instituicao = instituicao; }
 
     public Conta getConta() { return conta; }
+
+    public void validarDisponibilidade(Vantagem vantagem) {
+        if (!vantagem.isAtiva()) {
+            throw new RegraNegocioException("Esta vantagem não está mais disponível");
+        }
+    }
+
+    public ResgateVantagem resgatar(Vantagem vantagem) {
+        validarDisponibilidade(vantagem);
+        int custo = vantagem.getCustoMoedas();
+        if (!getConta().possuiSaldo(custo)) {
+            throw new RegraNegocioException("Saldo insuficiente: a vantagem custa " + custo
+                    + " moedas e você tem " + getConta().getSaldo());
+        }
+        getConta().debitar(custo);
+        return new ResgateVantagem(getConta(), vantagem, custo);
+    }
 }

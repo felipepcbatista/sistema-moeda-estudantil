@@ -14,7 +14,6 @@ import br.pucminas.moedaestudantil.dto.ExtratoResponse;
 import br.pucminas.moedaestudantil.dto.ResgateEmpresaResponse;
 import br.pucminas.moedaestudantil.dto.TransacaoResponse;
 import br.pucminas.moedaestudantil.exception.RecursoNaoEncontradoException;
-import br.pucminas.moedaestudantil.exception.RegraNegocioException;
 import br.pucminas.moedaestudantil.model.Aluno;
 import br.pucminas.moedaestudantil.model.Conta;
 import br.pucminas.moedaestudantil.model.CreditoSemestral;
@@ -65,32 +64,14 @@ public class TransacaoService {
     /** US07 / RN05 / RN06 */
     @Transactional
     public EnvioMoedas enviarMoedas(Long professorId, Long alunoId, int valor, String motivo) {
-        if (valor <= 0) {
-            throw new RegraNegocioException("A quantidade deve ser maior que zero");
-        }
-        if (motivo == null || motivo.isBlank()) {
-            throw new RegraNegocioException("O motivo do reconhecimento é obrigatório");
-        }
+        EnvioMoedas.validarDados(valor, motivo);
         Professor professor = professorRepository.findById(professorId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Professor", professorId));
         Aluno aluno = alunoRepository.findById(alunoId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Aluno", alunoId));
-        if (!professor.getInstituicao().getId().equals(aluno.getInstituicao().getId())) {
-            throw new RegraNegocioException("O aluno não pertence à instituição do professor");
-        }
-
+        professor.validarInstituicaoDoAluno(aluno);
         travar(professor.getConta(), aluno.getConta());
-        if (!professor.getConta().possuiSaldo(valor)) {
-            throw new RegraNegocioException("Saldo insuficiente: você tem " + professor.getConta().getSaldo() + " moedas");
-        }
-        professor.getConta().debitar(valor);
-        aluno.getConta().creditar(valor);
-
-        EnvioMoedas envio = new EnvioMoedas();
-        envio.setValor(valor);
-        envio.setMotivo(motivo.trim());
-        envio.setContaOrigem(professor.getConta());
-        envio.setContaDestino(aluno.getConta());
+        EnvioMoedas envio = professor.reconhecer(aluno, valor, motivo);
         transacaoRepository.save(envio);
 
         notificacaoService.notificarRecebimento(envio);
@@ -104,22 +85,9 @@ public class TransacaoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Aluno", alunoId));
         Vantagem vantagem = vantagemRepository.findById(vantagemId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Vantagem", vantagemId));
-        if (!vantagem.isAtiva()) {
-            throw new RegraNegocioException("Esta vantagem não está mais disponível");
-        }
-
+        aluno.validarDisponibilidade(vantagem);
         travar(aluno.getConta());
-        int custo = vantagem.getCustoMoedas();
-        if (!aluno.getConta().possuiSaldo(custo)) {
-            throw new RegraNegocioException("Saldo insuficiente: a vantagem custa " + custo
-                    + " moedas e você tem " + aluno.getConta().getSaldo());
-        }
-        aluno.getConta().debitar(custo);
-
-        ResgateVantagem resgate = new ResgateVantagem();
-        resgate.setValor(custo);
-        resgate.setContaOrigem(aluno.getConta());
-        resgate.setVantagem(vantagem);
+        ResgateVantagem resgate = aluno.resgatar(vantagem);
         resgate.setCodigo(gerarCodigo());
         transacaoRepository.save(resgate);
 
@@ -193,21 +161,11 @@ public class TransacaoService {
     }
 
     private TransacaoResponse paraLinha(Transacao t, Long contaId, Map<Long, String> nomesPorConta) {
-        boolean saida = t.getContaOrigem() != null && t.getContaOrigem().getId().equals(contaId);
+        boolean saida = t.saiuDa(contaId);
         int valor = saida ? -t.getValor() : t.getValor();
-
-        return switch (t) {
-            case EnvioMoedas e -> new TransacaoResponse(e.getId(), "ENVIO", valor, e.getDataHora(),
-                    saida ? "Enviado para " + nomeDoDono(e.getContaDestino().getId(), nomesPorConta)
-                          : "Recebido de " + nomeDoDono(e.getContaOrigem().getId(), nomesPorConta),
-                    e.getMotivo(), null);
-            case ResgateVantagem r -> new TransacaoResponse(r.getId(), "RESGATE", valor, r.getDataHora(),
-                    "Resgate: " + r.getVantagem().getNome() + " (" + r.getVantagem().getEmpresa().getNomeFantasia() + ")",
-                    null, r.getCodigo());
-            case CreditoSemestral c -> new TransacaoResponse(c.getId(), "CREDITO", valor, c.getDataHora(),
-                    "Crédito semestral " + c.getSemestre(), null, null);
-            default -> throw new IllegalStateException("Tipo de transação desconhecido: " + t.getClass());
-        };
+        return new TransacaoResponse(t.getId(), t.getTipo(), valor, t.getDataHora(),
+                t.descreverNoExtrato(saida, conta -> nomeDoDono(conta.getId(), nomesPorConta)),
+                t.getMotivo(), t.getCodigo());
     }
 
     /** Nome do aluno ou professor dono da conta, com cache para nao repetir a consulta no mesmo extrato. */

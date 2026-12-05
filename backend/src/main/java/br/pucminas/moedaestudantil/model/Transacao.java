@@ -1,6 +1,7 @@
 package br.pucminas.moedaestudantil.model;
 
 import java.time.LocalDateTime;
+import java.util.function.Function;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.DiscriminatorColumn;
@@ -55,4 +56,16 @@ public abstract class Transacao {
 
     public Conta getContaDestino() { return contaDestino; }
     public void setContaDestino(Conta contaDestino) { this.contaDestino = contaDestino; }
+
+    public abstract String getTipo();
+
+    public abstract String descreverNoExtrato(boolean saida, Function<Conta, String> titular);
+
+    public boolean saiuDa(Long contaId) {
+        return contaOrigem != null && contaOrigem.getId().equals(contaId);
+    }
+
+    public String getMotivo() { return null; }
+
+    public String getCodigo() { return null; }
 }
