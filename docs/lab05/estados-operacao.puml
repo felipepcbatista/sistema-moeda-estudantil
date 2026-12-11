@@ -1,0 +1,55 @@
+@startuml estados-operacao
+' Lab05S01 — Funcionalidade 2.6 (Histórico e reversão de operações), padrão Command.
+' Cada Operacao é o registro persistido de um comando (envio, resgate ou estorno).
+' Notação: evento [condição] / ação.
+!pragma layout smetana
+hide empty description
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam state {
+  BackgroundColor #FFFFE0
+  BorderColor #333333
+  ArrowColor #333333
+}
+skinparam noteBackgroundColor #F6F6F6
+
+title Diagrama de Estados — Operacao (registro de um comando)
+
+[*] --> Registrada : solicitar(comando)\n/ gravar tipo, solicitante, parâmetros\ne data no histórico
+
+state Registrada
+state "Pendente de efetivação" as Pendente
+state Efetivada
+state Recusada : entry / gravar o motivo da recusa
+state Cancelada : entry / executar o comando compensatório\n         (devolução das moedas)
+state Estornada : entry / registrar o vínculo com a\n         operação de estorno
+
+Registrada --> Recusada : executar()\n[regra de negócio violada:\nsaldo insuficiente, valor inválido,\nvantagem inativa, aluno de outra instituição]
+Registrada --> Pendente : executar()\n[regras atendidas]\n/ aplicar o efeito nas contas;\ncriar a transação
+
+Pendente --> Efetivada : efetivar()\n[envio de moedas: logo após executar]\n[resgate: empresa confirmou o uso (2.3)]
+Pendente --> Cancelada : cancelar()\n[pedido pelo solicitante, ou\nresgate cancelado/expirado (2.3)]
+
+Efetivada --> Estornada : estornar(motivo)\n[administrador e estorno permitido]\n/ criar Operacao de ESTORNO vinculada\nà original e executá-la
+
+Recusada --> [*]
+Cancelada --> [*]
+Estornada --> [*]
+Efetivada --> [*]
+
+note right of Efetivada
+  Estorno permitido quando:
+  • envio: o aluno ainda tem saldo
+    para devolver o valor;
+  • resgate confirmado: a empresa
+    não entregou a vantagem;
+  • nunca para crédito semestral
+    nem para outro estorno.
+end note
+
+note as Historico
+  Nada é apagado do histórico: cancelamento e
+  estorno geram lançamentos compensatórios
+  que apontam para a operação original.
+end note
+@enduml

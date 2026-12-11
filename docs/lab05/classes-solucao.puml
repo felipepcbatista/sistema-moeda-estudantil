@@ -1,0 +1,194 @@
+@startuml classes-solucao
+' Lab05S01 — Projeto das duas funcionalidades sobre a arquitetura existente.
+' Cinza = classes que já existem no sistema (Release 2); amarelo = novas.
+!pragma layout smetana
+set separator none
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam packageStyle rectangle
+skinparam class {
+  BackgroundColor #FFFFE0
+  BorderColor #333333
+  ArrowColor #333333
+}
+skinparam class<<existente>> {
+  BackgroundColor #EDEDED
+}
+
+title Diagrama de Classes da solução — State (2.3) e Command (2.6)
+
+package "2.3 Ciclo de vida do resgate — padrão State" {
+  class ResgateVantagem <<existente>> {
+    - codigo: String
+    - situacao: SituacaoResgate
+    - validade: LocalDateTime
+    - confirmadoEm: LocalDateTime
+    + gerarCupom(codigo, validade, acoes): void
+    + confirmarUso(empresaId, agora, acoes): void
+    + cancelar(acoes): void
+    + verificarValidade(agora, acoes): void
+    ~ mudarPara(nova: SituacaoResgate): void
+  }
+
+  enum SituacaoResgate {
+    SOLICITADO
+    AGUARDANDO_UTILIZACAO
+    CONFIRMADO
+    CANCELADO
+    EXPIRADO
+    + estado(): EstadoResgate
+  }
+
+  interface EstadoResgate {
+    + gerarCupom(r, codigo, validade, acoes)
+    + confirmarUso(r, empresaId, agora, acoes)
+    + cancelar(r, acoes)
+    + verificarValidade(r, agora, acoes)
+  }
+
+  abstract class EstadoResgateBase {
+    ' toda transição não sobrescrita lança TransicaoInvalidaException
+  }
+
+  class Solicitado
+  class AguardandoUtilizacao
+  class Confirmado
+  class Cancelado
+  class Expirado
+
+  interface AcoesResgate {
+    + devolverMoedas(r: ResgateVantagem, motivo): void
+    + efetivarOperacao(r: ResgateVantagem): void
+    + avisarEmpresa(r: ResgateVantagem): void
+    + avisarAluno(r: ResgateVantagem): void
+  }
+
+  class ResgateService {
+    + confirmarUso(empresaId, codigo): ResgateVantagem
+    + cancelar(alunoId, resgateId): ResgateVantagem
+    + expirarVencidos(agora): int
+  }
+
+  class ExpiracaoResgatesJob <<@Scheduled>> {
+    + executar(): void
+  }
+
+  ResgateVantagem --> SituacaoResgate
+  SituacaoResgate ..> EstadoResgate : estado()
+  EstadoResgate <|.. EstadoResgateBase
+  EstadoResgateBase <|-- Solicitado
+  EstadoResgateBase <|-- AguardandoUtilizacao
+  EstadoResgateBase <|-- Confirmado
+  EstadoResgateBase <|-- Cancelado
+  EstadoResgateBase <|-- Expirado
+  EstadoResgate ..> AcoesResgate : usa nas ações\nde transição
+  AcoesResgate <|.. ResgateService
+  ResgateService ..> ResgateVantagem : dispara eventos
+  ExpiracaoResgatesJob --> ResgateService
+}
+
+package "2.6 Histórico e reversão — padrão Command" {
+  interface ComandoOperacao {
+    + tipo(): TipoOperacao
+    + executar(): Transacao
+    + compensacao(tipo, motivo): ComandoOperacao
+    + permiteEstorno(): boolean
+  }
+
+  class EnviarMoedasComando {
+    - professorId, alunoId: Long
+    - valor: int
+    - motivo: String
+  }
+  class ResgatarVantagemComando {
+    - alunoId, vantagemId: Long
+  }
+  class CompensacaoComando {
+    - original: Operacao
+    - tipo: DEVOLUCAO | ESTORNO
+    - motivo: String
+  }
+
+  class GerenciadorOperacoes <<invocador>> {
+    + solicitar(cmd, solicitante): Operacao
+    + efetivar(operacaoId): void
+    + cancelar(operacaoId, solicitante): Operacao
+    + estornar(operacaoId, admin, motivo): Operacao
+    + historico(usuario, filtro): List<Operacao>
+  }
+
+  class FabricaDeComandos <<@Component>> {
+    + envio(professorId, alunoId, valor, motivo): EnviarMoedasComando
+    + resgate(alunoId, vantagemId): ResgatarVantagemComando
+  }
+
+  class Operacao <<@Entity>> {
+    - tipo: TipoOperacao
+    - situacao: SituacaoOperacao
+    - solicitanteId: Long
+    - parametros: String
+    - motivo: String
+    - criadaEm, executadaEm, encerradaEm
+    + marcarPendente(t: Transacao): void
+    + efetivar(): void
+    + cancelar(): void
+    + estornar(estorno: Operacao): void
+  }
+
+  enum SituacaoOperacao {
+    REGISTRADA
+    PENDENTE_EFETIVACAO
+    EFETIVADA
+    RECUSADA
+    CANCELADA
+    ESTORNADA
+  }
+
+  ComandoOperacao <|.. EnviarMoedasComando
+  ComandoOperacao <|.. ResgatarVantagemComando
+  ComandoOperacao <|.. CompensacaoComando
+  GerenciadorOperacoes o--> "1" ComandoOperacao : executa
+  GerenciadorOperacoes --> Operacao : registra
+  Operacao --> SituacaoOperacao
+  Operacao "0..1" --> "0..1" Operacao : original\n(compensação)
+  FabricaDeComandos ..> ComandoOperacao : cria
+}
+
+package "Release 2 (existente)" {
+  class Conta <<existente>> {
+    + creditar(valor): void
+    + debitar(valor): void
+  }
+  abstract class Transacao <<existente>> {
+    - transacaoOriginal: Transacao
+  }
+  class TransacaoService <<existente>> {
+    + creditarSemestre(semestre): int
+    + extratoAluno(id) / extratoProfessor(id)
+  }
+  class AlunoController <<existente>>
+  class ProfessorController <<existente>>
+  class EmpresaParceiraController <<existente>>
+  class OperacaoController {
+    + historico() / cancelar(id) / estornar(id, motivo)
+  }
+  interface NotificacaoService <<existente>>
+}
+
+Transacao <|-- ResgateVantagem
+EnviarMoedasComando ..> Conta : debita / credita
+ResgatarVantagemComando ..> Conta : debita
+CompensacaoComando ..> Conta : movimento inverso
+ResgatarVantagemComando ..> ResgateVantagem : cria (Solicitado)
+Operacao --> "0..1" Transacao : efeito
+ResgateService --> GerenciadorOperacoes : devolverMoedas /\nefetivarOperacao
+ResgateService --> NotificacaoService
+ProfessorController --> GerenciadorOperacoes
+AlunoController --> GerenciadorOperacoes
+AlunoController --> ResgateService : cancelar
+EmpresaParceiraController --> ResgateService : confirmarUso
+OperacaoController --> GerenciadorOperacoes
+ProfessorController ..> FabricaDeComandos
+AlunoController ..> FabricaDeComandos
+@enduml

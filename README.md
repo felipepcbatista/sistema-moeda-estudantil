@@ -12,6 +12,7 @@ Contas de teste: professor `prof.ana` / `prof123` · aluno `maria.silva` / `alun
 | **Lab04S01** | Diagramas de sequência (um por caso de uso + autorização e crédito semestral), Diagrama de Visão Geral da Interação e caso de uso UC11 (Conferir Resgate) incorporado ao modelo | 14 |
 | **Lab04S02** | Diagrama de Implantação e aplicação implantada na nuvem (Vercel + Render), com as adaptações que o plano gratuito exigiu | 15 |
 | **Lab04S03** | Análise crítica do projeto de outro grupo (Lucas Lafetá Chaves): relatório e três refatorações GRASP enviadas como pull requests | 16 |
+| **Lab05S01** | Release 3: escolha de duas funcionalidades (2.3 ciclo de vida dos resgates com State; 2.6 histórico e reversão de operações com Command), justificativa GoF e GRASP, diagramas de estados, de visão geral e de classes da solução | 17 |
 
 ## 1. Contexto
 
@@ -485,7 +486,26 @@ Projeto analisado: [lucaslmchaves/sistema-moeda-estudantil](https://github.com/l
 | [#23](https://github.com/lucaslmchaves/sistema-moeda-estudantil/pull/23) | Especialista na Informação | `Vantagem.pertence_a` e `Vantagem.excluir`; a exclusão lógica sai do repositório |
 | [#24](https://github.com/lucaslmchaves/sistema-moeda-estudantil/pull/24) | Polimorfismo | Cada `Transacao` responde `valor_para`/`descricao_para`; sai a cadeia de `isinstance` do controller |
 
-## 17. Como executar
+## 17. Release 3 — projeto das funcionalidades (Lab05S01)
+
+**Documento:** [`docs/entregas/Lab05S01-projeto-funcionalidades.pdf`](docs/entregas/Lab05S01-projeto-funcionalidades.pdf). Diagramas em [`docs/lab05/`](docs/lab05/) (fonte PlantUML, PNG e SVG).
+
+| Funcionalidade | Padrão GoF | Padrões GRASP | Objeto do diagrama de estados |
+|---|---|---|---|
+| 2.3 Controle do ciclo de vida dos resgates | State | Especialista, Polimorfismo, Variações Protegidas, Indireção, Controlador, Invenção Pura | `ResgateVantagem`: Solicitado → Aguardando utilização → Confirmado / Cancelado / Expirado |
+| 2.6 Histórico e reversão de operações | Command | Indireção, Invenção Pura, Polimorfismo, Criador, Especialista, Variações Protegidas, Controlador | `Operacao`: Registrada → Pendente de efetivação → Efetivada / Cancelada / Recusada / Estornada |
+
+As duas se ligam: cancelar ou expirar um resgate gera a devolução das moedas como operação compensatória no histórico, e a confirmação do uso pela empresa efetiva a operação de resgate. Nada é apagado: cancelamento e estorno criam lançamentos novos que apontam para a operação original.
+
+| Diagrama | Arquivo |
+|---|---|
+| Estados do resgate | [estados-resgate.png](docs/lab05/estados-resgate.png) |
+| Visão geral do ciclo de vida do resgate | [visao-geral-resgate.png](docs/lab05/visao-geral-resgate.png) |
+| Estados da operação | [estados-operacao.png](docs/lab05/estados-operacao.png) |
+| Visão geral do histórico e reversão | [visao-geral-operacoes.png](docs/lab05/visao-geral-operacoes.png) |
+| Classes da solução (integração com a Release 2) | [classes-solucao.png](docs/lab05/classes-solucao.png) |
+
+## 18. Como executar
 
 Pré-requisitos: Java 21, Maven, Node 20+ e Docker.
 

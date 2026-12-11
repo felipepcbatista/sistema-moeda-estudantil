@@ -1,0 +1,101 @@
+@startuml visao-geral-operacoes
+' Lab05S01 — Diagrama de Visão Geral da funcionalidade 2.6 (histórico e reversão de operações).
+' Raias = responsabilidades; negrito = estado da Operacao.
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam ActivityBackgroundColor #FFFFE0
+skinparam ActivityBorderColor #333333
+skinparam ActivityDiamondBackgroundColor #FFF4B3
+skinparam ActivityDiamondBorderColor #333333
+skinparam ArrowColor #333333
+skinparam SwimlaneBorderColor #999999
+skinparam SwimlaneTitleFontStyle bold
+
+title Diagrama de Visão Geral — Histórico e reversão de operações (funcionalidade 2.6, padrão Command)
+
+|Professor ou aluno|
+start
+if (O que é pedido?) then (enviar moedas\nou resgatar)
+  :Professor envia moedas ou
+  aluno resgata uma vantagem;
+  |Gerenciador de operações (invocador)|
+  :Controller cria o comando concreto
+  (EnviarMoedasComando ou ResgatarVantagemComando)
+  e o entrega ao gerenciador;
+  :registrar(comando): operação **Registrada**
+  com tipo, solicitante, parâmetros e data;
+  :executar(comando);
+  |Comando concreto (receptor: contas)|
+  if (regras de negócio atendidas?) then (não)
+    :Lança RegraNegocioException;
+    |Gerenciador de operações (invocador)|
+    :Operação **Recusada** (motivo gravado);
+    |Professor ou aluno|
+    :Vê o motivo da recusa (422);
+    stop
+  else (sim)
+    |Comando concreto (receptor: contas)|
+    :Aplica o efeito: debita e credita as contas
+    e cria a transação (envio ou resgate);
+    |Gerenciador de operações (invocador)|
+    :Operação **Pendente de efetivação**;
+    if (tipo do comando?) then (envio de moedas)
+      :efetivar(): operação **Efetivada**;
+    else (resgate)
+      :Segue o ciclo do resgate (funcionalidade 2.3):
+      confirmado → **Efetivada**,
+      cancelado ou expirado → **Cancelada**;
+    endif
+    |Professor ou aluno|
+    :Vê o comprovante; o extrato e o histórico
+    mostram a operação;
+    stop
+  endif
+elseif () then (cancelar uma\noperação)
+  |Professor ou aluno|
+  :Solicitante pede o cancelamento
+  de uma operação sua;
+  |Gerenciador de operações (invocador)|
+  if (é o solicitante e a\noperação está Pendente?) then (sim)
+    :comando.compensacao(): cria o comando de
+    devolução, vinculado à operação original;
+    :Executa a devolução, e a
+    original → **Cancelada**;
+    stop
+  else (não)
+    :Recusa: "operação já efetivada —
+    só o estorno administrativo a reverte";
+    stop
+  endif
+elseif () then (estornar uma\noperação)
+  |Administrador|
+  :Escolhe uma operação **Efetivada**
+  e informa o motivo do estorno;
+  |Gerenciador de operações (invocador)|
+  if (estorno permitido para esse tipo?) then (sim)
+    :comando.compensacao(): cria o EstornoComando
+    vinculado à operação original;
+    :Registra e executa o estorno
+    (ele passa pelo mesmo ciclo de vida);
+    :original → **Estornada**;
+    stop
+  else (não)
+    :Recusa com o motivo (ex.: aluno sem saldo
+    para devolver, crédito semestral, estorno de estorno);
+    stop
+  endif
+else (consultar o\nhistórico)
+  |Professor ou aluno|
+  :Pede o histórico de operações;
+  |Gerenciador de operações (invocador)|
+  if (perfil?) then (administrador)
+    :Lista todas as operações, com filtros
+    e o vínculo original ↔ compensação;
+    stop
+  else (professor ou aluno)
+    :Lista só as operações
+    em que ele participa;
+    stop
+  endif
+endif
+@enduml

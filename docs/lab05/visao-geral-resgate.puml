@@ -1,0 +1,97 @@
+@startuml visao-geral-resgate
+' Lab05S01 — Diagrama de Visão Geral da funcionalidade 2.3 (ciclo de vida dos resgates).
+' Raias = responsabilidades de cada participante; negrito = estado do resgate ou da operação.
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam ActivityBackgroundColor #FFFFE0
+skinparam ActivityBorderColor #333333
+skinparam ActivityDiamondBackgroundColor #FFF4B3
+skinparam ActivityDiamondBorderColor #333333
+skinparam ArrowColor #333333
+skinparam SwimlaneBorderColor #999999
+skinparam SwimlaneTitleFontStyle bold
+
+title Diagrama de Visão Geral — Ciclo de vida do resgate (funcionalidade 2.3, padrão State)
+
+|Aluno|
+start
+:**ref** sd09 Consultar Vantagens;
+:Escolhe a vantagem e confirma o resgate;
+|Sistema (API)|
+:Controller recebe POST /alunos/{id}/resgates
+e cria o ResgatarVantagemComando;
+:Gerenciador de operações registra o comando
+(operação **Registrada**, funcionalidade 2.6);
+if (vantagem ativa e saldo ≥ custo?) then (não)
+  :Operação **Recusada** (motivo gravado);
+  |Aluno|
+  :Vê o erro (422) com o saldo e o custo;
+  stop
+else (sim)
+  |Sistema (API)|
+  :Debita o custo e cria o ResgateVantagem
+  no estado **Solicitado**;
+  :estado.gerarCupom(): código único e
+  validade = agora + prazo de validade;
+  if (código único gerado?) then (não)
+    :Resgate **Cancelado**: devolve as moedas
+    por operação compensatória;
+    |Aluno|
+    :Vê o aviso de falha e o saldo devolvido;
+    stop
+  else (sim)
+    |Sistema (API)|
+    :Resgate **Aguardando utilização** e
+    operação **Pendente de efetivação**;
+    :Após o commit: cupom por e-mail ao aluno
+    e aviso com o mesmo código à empresa;
+  endif
+endif
+|Aluno|
+:Recebe o código do cupom (tela e e-mail);
+if (O que acontece primeiro?) then (aluno apresenta\no cupom à empresa)
+  |Empresa parceira|
+  :Informa o código no painel
+  (POST /empresas/{id}/resgates/{codigo}/confirmacao);
+  |Sistema (API)|
+  :estado.confirmarUso(código, empresa);
+  if (empresa é dona da vantagem?) then (não)
+    :Recusa (403), e o estado não muda;
+    stop
+  elseif (dentro da validade?) then (sim)
+    :Resgate **Confirmado** e
+    operação **Efetivada**;
+    |Empresa parceira|
+    :Entrega a vantagem ao aluno;
+    stop
+  else (não)
+    |Sistema (API)|
+    :Resgate **Expirado**: devolve as moedas,
+    operação **Cancelada**;
+    stop
+  endif
+elseif () then (aluno desiste\ndo resgate)
+  |Aluno|
+  :Pede o cancelamento do resgate no painel;
+  |Sistema (API)|
+  :estado.cancelar();
+  :Resgate **Cancelado**: devolve as moedas,
+  operação **Cancelada**;
+  :Avisa a empresa por e-mail;
+  |Aluno|
+  :Extrato mostra o resgate e a devolução vinculada;
+  stop
+else (prazo vence\nsem uso)
+  |Agendador|
+  :Rotina diária busca resgates aguardando
+  utilização com validade vencida;
+  |Sistema (API)|
+  :estado.verificarValidade();
+  :Resgate **Expirado**: devolve as moedas,
+  operação **Cancelada**;
+  :Avisa o aluno por e-mail;
+  |Aluno|
+  :Extrato mostra o resgate e a devolução vinculada;
+  stop
+endif
+@enduml

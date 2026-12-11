@@ -1,0 +1,51 @@
+@startuml estados-resgate
+' Lab05S01 — Funcionalidade 2.3 (Controle do ciclo de vida dos resgates), padrão State.
+' Notação: evento [condição] / ação. Estados finais não aceitam mais nenhum evento.
+!pragma layout smetana
+hide empty description
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam state {
+  BackgroundColor #FFFFE0
+  BorderColor #333333
+  ArrowColor #333333
+}
+skinparam noteBackgroundColor #F6F6F6
+
+title Diagrama de Estados — ResgateVantagem
+
+[*] --> Solicitado : resgatar(vantagem)\n[vantagem ativa e saldo do aluno ≥ custo]\n/ debitar custo da conta do aluno;\nregistrar a operação no histórico (2.6)
+
+state Solicitado : entry / situacao = SOLICITADO
+state "Aguardando utilização" as Aguardando
+Aguardando : entry / validade = agora + prazo de validade;\n         enviar cupom ao aluno e aviso à empresa\n         (depois do commit)
+state Confirmado : entry / confirmado_em = agora;\n         efetivar a operação de resgate (2.6)
+state Cancelado : entry / devolver as moedas por\n         operação compensatória (2.6)
+state Expirado : entry / devolver as moedas por\n         operação compensatória (2.6);\n         avisar o aluno por e-mail
+
+Solicitado --> Aguardando : gerarCupom()\n[código único gerado]\n/ código de 8 caracteres
+Solicitado --> Cancelado : gerarCupom()\n[sem código único após 10 tentativas]
+
+Aguardando --> Confirmado : confirmarUso(código, empresa)\n[empresa é dona da vantagem\ne agora ≤ validade]
+Aguardando --> Expirado : confirmarUso(código, empresa)\n[agora > validade]
+Aguardando --> Expirado : verificarValidade()\n(agendador diário)\n[agora > validade]
+Aguardando --> Cancelado : cancelar()\n[pedido pelo aluno dono do resgate]\n/ avisar a empresa
+
+Confirmado --> [*]
+Cancelado --> [*]
+Expirado --> [*]
+
+note right of Confirmado
+  Estados finais: qualquer evento
+  (confirmar de novo, cancelar,
+  expirar, gerar cupom) lança
+  TransicaoInvalidaException.
+  Ex.: um resgate Confirmado nunca
+  volta a Solicitado.
+end note
+
+note bottom of Aguardando
+  Empresa de outra vantagem tentando confirmar:
+  o evento é recusado (403) e o estado não muda.
+end note
+@enduml
